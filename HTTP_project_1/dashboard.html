@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MQTT Data Dashboard</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+    }
+
+    header h1 {
+      font-size: 2.5em;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      font-size: 1.1em;
+      opacity: 0.9;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      text-align: center;
+    }
+
+    .stat-card h3 {
+      color: #667eea;
+      font-size: 0.9em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .stat-card .value {
+      font-size: 2em;
+      color: #333;
+      font-weight: bold;
+    }
+
+    .data-section {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      margin-bottom: 30px;
+    }
+
+    .data-section h2 {
+      color: #667eea;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 10px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .last-update {
+      font-size: 0.9em;
+    }
+
+    input, select, button {
+      padding: 10px 15px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 1em;
+    }
+
+    button {
+      background: #667eea;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #764ba2;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead {
+      background: #f5f5f5;
+    }
+
+    th {
+      padding: 12px;
+      text-align: left;
+      color: #667eea;
+      font-weight: 600;
+      border-bottom: 2px solid #ddd;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+    }
+
+    tr:hover {
+      background: #f9f9f9;
+    }
+
+    .topic-badge {
+      background: #667eea;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.85em;
+    }
+
+    .message-text {
+      color: #555;
+      font-size: 0.9em;
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .time-text {
+      color: #999;
+      font-size: 0.85em;
+    }
+
+    .topics-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .topic-item {
+      background: #f0f0f0;
+      padding: 8px 12px;
+      border-radius: 5px;
+      font-size: 0.9em;
+      border-left: 4px solid #667eea;
+    }
+
+    .loading {
+      text-align: center;
+      color: #667eea;
+      padding: 20px;
+    }
+
+    .error {
+      background: #fee;
+      border: 1px solid #f88;
+      color: #c33;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+    }
+
+    .success {
+      background: #efe;
+      border: 1px solid #8f8;
+      color: #3c3;
+      padding: 15px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 768px) {
+      header h1 {
+        font-size: 1.8em;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .table-wrapper {
+        font-size: 0.9em;
+      }
+
+      th, td {
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📊 MQTT Data Dashboard</h1>
+      <p>Real-time monitoring of MQTT messages from PostgreSQL</p>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <h3>Total Messages</h3>
+        <div class="value" id="totalMessages">-</div>
+      </div>
+      <div class="stat-card">
+        <h3>Topics</h3>
+        <div class="value" id="topicsCount">-</div>
+      </div>
+      <div class="stat-card">
+        <h3>Last Update</h3>
+        <div class="value last-update" id="lastUpdate">-</div>
+      </div>
+    </div>
+
+    <div class="data-section">
+      <h2>🔍 All Messages</h2>
+      <div class="controls">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search by topic or message...">
+        <select id="limitSelect" title="Number of messages to display">
+          <option value="50">Last 50</option>
+          <option value="100" selected>Last 100</option>
+          <option value="200">Last 200</option>
+          <option value="500">Last 500</option>
+        </select>
+        <button onclick="loadMessages()">🔄 Refresh</button>
+      </div>
+      <div id="messageAlert"></div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Topic</th>
+              <th>Message</th>
+              <th>Received At</th>
+            </tr>
+          </thead>
+          <tbody id="messagesTable">
+            <tr>
+              <td colspan="4" class="loading">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="data-section">
+      <h2>📋 Topics Summary</h2>
+      <div id="topicsAlert"></div>
+      <div class="topics-list" id="topicsList">
+        <div class="loading">Loading topics...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3000';
+
+    // ✅ Load messages from DB
+    async function loadMessages() {
+      try {
+        const limit = document.getElementById('limitSelect').value;
+        const response = await fetch(`${API_URL}/api/messages?limit=${limit}`);
+        const data = await response.json();
+        displayMessages(data);
+        clearAlert('messageAlert');
+      } catch (err) {
+        showAlert('messageAlert', '❌ Failed to load messages', 'error');
+      }
+    }
+
+    // ✅ Load topics from DB
+    async function loadTopics() {
+      try {
+        const response = await fetch(`${API_URL}/api/topics`);
+        const topics = await response.json();
+        displayTopics(topics);
+        clearAlert('topicsAlert');
+      } catch (err) {
+        showAlert('topicsAlert', '❌ Failed to load topics', 'error');
+      }
+    }
+
+    // ✅ Load real statistics from DB
+    async function loadStats() {
+      try {
+        const response = await fetch(`${API_URL}/api/stats`);
+        const stats = await response.json();
+
+        document.getElementById('totalMessages').textContent = stats.totalMessages;
+        document.getElementById('topicsCount').textContent = stats.totalTopics;
+        document.getElementById('lastUpdate').textContent = stats.lastUpdate 
+          ? new Date(stats.lastUpdate).toLocaleString() 
+          : '-';
+      } catch (err) {
+        console.error('Stats error:', err);
+      }
+    }
+
+    // ✅ Display messages table
+    function displayMessages(data) {
+      const tbody = document.getElementById('messagesTable');
+
+      if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="loading">No messages found</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map(msg => `
+        <tr>
+          <td>${msg.id}</td>
+          <td><span class="topic-badge">${escapeHtml(msg.topic)}</span></td>
+          <td>${escapeHtml(msg.message)}</td>
+          <td>${new Date(msg.received_at).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ✅ Display topics
+    function displayTopics(topics) {
+      const container = document.getElementById('topicsList');
+
+      if (!topics.length) {
+        container.innerHTML = '<div class="loading">No topics found</div>';
+        return;
+      }
+
+      container.innerHTML = topics.map(t => `
+        <div class="topic-item">📌 ${escapeHtml(t)}</div>
+      `).join('');
+    }
+
+    // ✅ Server-side search (better)
+    async function searchMessages() {
+      const q = document.getElementById('searchInput').value;
+      if (!q) {
+        loadMessages();
+        return;
+      }
+
+      const response = await fetch(`${API_URL}/api/search?q=${q}`);
+      const data = await response.json();
+      displayMessages(data);
+    }
+
+    // ✅ Escape HTML
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ✅ Alerts
+    function showAlert(id, msg, type) {
+      document.getElementById(id).innerHTML = `<div class="${type}">${msg}</div>`;
+    }
+    function clearAlert(id) {
+      document.getElementById(id).innerHTML = '';
+    }
+
+    // ✅ Auto refresh every 5 seconds
+    setInterval(() => {
+      loadMessages();
+      loadTopics();
+      loadStats();
+    }, 5000);
+
+    // ✅ Initial load
+    window.onload = () => {
+      loadMessages();
+      loadTopics();
+      loadStats();
+    };
+
+    // ✅ Search event
+    document.getElementById('searchInput').addEventListener('keyup', searchMessages);
+  </script>
+</body>
+</html>
